@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "He4rtDiscovery.EntryPoint": {
+      "commandName": "Project"
+    },
+    "Container (Dockerfile)": {
+      "commandName": "Docker"
+    }
+  }
+}

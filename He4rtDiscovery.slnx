@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/He4rtDiscovery.Artifacs/He4rtDiscovery.Artifacs.csproj" Id="6570f7c9-af6b-403e-9af8-337b82e109e5" />
+    <Project Path="src/He4rtDiscovery.Domain/He4rtDiscovery.Domain.csproj" />
+    <Project Path="src/He4rtDiscovery.EntryPoint/He4rtDiscovery.EntryPoint.csproj" />
+    <Project Path="src/He4rtDiscovery.Graph/He4rtDiscovery.Graph.csproj" />
+    <Project Path="src/He4rtDiscovery.Providers/He4rtDiscovery.Providers.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+</Solution>
