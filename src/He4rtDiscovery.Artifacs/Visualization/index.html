@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>He4rt Discovery — Mapa de Conhecimento</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <style>
+    :root {
+      --bg: #08080f;
+      --bg-card: #0f0f18;
+      --bg-elevated: #161622;
+      --border: rgba(168, 85, 247, 0.15);
+      --purple: #a855f7;
+      --purple-dim: #7c3aed;
+      --cyan: #22d3ee;
+      --green: #4ade80;
+      --yellow: #facc15;
+      --pink: #f472b6;
+      --text: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --text-dim: #71717a;
+      --person: #a855f7;
+      --repo: #22d3ee;
+      --tech: #4ade80;
+      --module: #facc15;
+      --glow: 0 0 40px rgba(168, 85, 247, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(168, 85, 247, 0.18), transparent),
+        radial-gradient(ellipse 60% 40% at 100% 100%, rgba(34, 211, 238, 0.08), transparent);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app { position: relative; z-index: 1; display: grid; grid-template-rows: auto auto 1fr; height: 100vh; }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 15, 24, 0.85);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--purple), var(--cyan));
+      border-radius: 10px;
+      display: grid; place-items: center;
+      font-size: 1.1rem;
+    }
+    .brand h1 {
+      font-size: 1.1rem; font-weight: 700;
+      background: linear-gradient(90deg, var(--text), var(--purple));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .brand p { font-size: 0.75rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+
+    .header-meta { text-align: right; font-size: 0.75rem; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 0.75rem;
+      padding: 0.75rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 15, 24, 0.6);
+    }
+
+    .stat {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.6rem 0.85rem;
+      box-shadow: var(--glow);
+    }
+    .stat-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.25rem; font-weight: 600;
+      color: var(--cyan);
+    }
+    .stat-value.warn { color: var(--yellow); }
+    .stat-label { font-size: 0.7rem; color: var(--text-muted); margin-top: 0.15rem; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .main { display: grid; grid-template-columns: 280px 1fr 320px; min-height: 0; }
+
+    .sidebar, .detail-panel {
+      background: rgba(15, 15, 24, 0.92);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 1rem;
+    }
+    .detail-panel { border-right: none; border-left: 1px solid var(--border); }
+
+    .section-title {
+      font-size: 0.7rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--purple); margin-bottom: 0.75rem;
+    }
+
+    .view-tabs { display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.25rem; }
+    .view-tab {
+      display: flex; align-items: center; gap: 0.6rem;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit; font-size: 0.85rem;
+      cursor: pointer; text-align: left;
+      transition: all 0.15s;
+    }
+    .view-tab:hover { background: var(--bg-elevated); color: var(--text); }
+    .view-tab.active {
+      background: rgba(168, 85, 247, 0.12);
+      border-color: rgba(168, 85, 247, 0.35);
+      color: var(--text);
+    }
+    .view-tab .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    .search-box {
+      width: 100%;
+      padding: 0.6rem 0.85rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      margin-bottom: 1rem;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--purple); box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.2); }
+
+    .legend { display: flex; flex-direction: column; gap: 0.45rem; }
+    .legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.78rem; color: var(--text-muted); }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+    .graph-area { position: relative; background: var(--bg); overflow: hidden; }
+    #graph { width: 100%; height: 100%; cursor: grab; display: block; }
+    #graph:active { cursor: grabbing; }
+
+    .graph-hint {
+      position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%);
+      font-size: 0.72rem; color: var(--text-dim);
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(15, 15, 24, 0.8);
+      padding: 0.4rem 0.8rem; border-radius: 999px;
+      border: 1px solid var(--border);
+      pointer-events: none;
+    }
+
+    .detail-empty { color: var(--text-dim); font-size: 0.85rem; line-height: 1.6; padding-top: 2rem; text-align: center; }
+    .detail-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+    .detail-avatar {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: var(--bg-elevated); border: 2px solid var(--border);
+      object-fit: cover;
+    }
+    .detail-avatar.placeholder {
+      display: grid; place-items: center;
+      font-size: 1.2rem; font-weight: 700;
+      background: linear-gradient(135deg, var(--purple-dim), var(--purple));
+    }
+    .detail-name { font-size: 1rem; font-weight: 600; }
+    .detail-type {
+      font-size: 0.7rem; font-family: 'JetBrains Mono', monospace;
+      color: var(--purple); text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .detail-bio { font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1rem; }
+
+    .detail-list { list-style: none; display: flex; flex-direction: column; gap: 0.35rem; }
+    .detail-list li {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0.45rem 0.6rem;
+      background: var(--bg);
+      border-radius: 6px;
+      font-size: 0.78rem;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .detail-list li:hover { border-color: var(--border); }
+    .detail-list .label { color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+    .detail-list .value { font-family: 'JetBrains Mono', monospace; color: var(--cyan); flex-shrink: 0; margin-left: 0.5rem; }
+
+    .detail-section { margin-top: 1rem; }
+    .detail-section h4 { font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.5rem; }
+
+    .badge {
+      display: inline-block; padding: 0.15rem 0.45rem;
+      border-radius: 4px; font-size: 0.68rem; font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .badge.risk { background: rgba(250, 204, 21, 0.15); color: var(--yellow); }
+    .badge.archived { background: rgba(161, 161, 170, 0.15); color: var(--text-muted); }
+
+    /* ── Loading / Error overlays ── */
+    .loading, .error-state {
+      position: fixed; inset: 0; display: grid; place-items: center;
+      background: var(--bg); z-index: 100;
+    }
+    .loading-inner, .error-inner { text-align: center; }
+    .spinner {
+      width: 40px; height: 40px; border: 3px solid var(--border);
+      border-top-color: var(--purple); border-radius: 50%;
+      animation: spin 0.8s linear infinite; margin: 0 auto 1rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error-inner h2 { color: var(--pink); margin-bottom: 0.5rem; }
+    .error-inner p { color: var(--text-muted); font-size: 0.85rem; max-width: 400px; line-height: 1.6; }
+
+    /* ── Graph node / link styles ── */
+    .node-label {
+      pointer-events: none;
+      font-size: 10px;
+      fill: var(--text-muted);
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Thin border, smooth transitions — no thick animated stroke */
+    .node circle {
+      cursor: pointer;
+      transition: stroke-width 0.2s, filter 0.25s, opacity 0.25s;
+    }
+
+    /* Faded states — handled via JS attribute + CSS fallback */
+    .node.faded { opacity: 0.06; transition: opacity 0.25s; }
+    .link       { transition: stroke-opacity 0.25s, stroke-width 0.25s; }
+    .link.faded { opacity: 0.04; }
+
+    @media (max-width: 1100px) {
+      .main { grid-template-columns: 240px 1fr; }
+      .detail-panel { display: none; }
+    }
+    @media (max-width: 768px) {
+      .main { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading overlay — visible by default, hidden after data loads -->
+  <div id="loading" class="loading">
+    <div class="loading-inner">
+      <div class="spinner"></div>
+      <p style="color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: 0.85rem;">Carregando mapa de conhecimento...</p>
+    </div>
+  </div>
+
+  <!-- Error overlay — hidden by default -->
+  <div id="error" class="error-state" hidden>
+    <div class="error-inner">
+      <h2>discovery.json não encontrado</h2>
+      <p>Execute o pipeline He4rtDiscovery para gerar os artefatos. Abra este arquivo a partir da pasta <code>artifacts/</code>.</p>
+    </div>
+  </div>
+
+  <!-- App — hidden until data loads successfully -->
+  <div id="app" class="app" hidden>
+    <header>
+      <div class="brand">
+        <div class="brand-icon">♥</div>
+        <div>
+          <h1>He4rt Discovery</h1>
+          <p>mapa de conhecimento da comunidade</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div id="generated-at">—</div>
+        <div>heartdevs.com/comunidade</div>
+      </div>
+    </header>
+
+    <div class="stats-bar" id="stats-bar"></div>
+
+    <div class="main">
+      <aside class="sidebar">
+        <div class="section-title">Explorar</div>
+        <div class="view-tabs" id="view-tabs"></div>
+
+        <div class="section-title">Buscar</div>
+        <input type="search" class="search-box" id="search" placeholder="pessoa, repo, tech..." />
+
+        <div class="section-title" style="margin-top: 1.25rem;">Legenda</div>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-dot" style="background: var(--person)"></span> Pessoa</div>
+          <div class="legend-item"><span class="legend-dot" style="background: var(--repo)"></span> Repositório</div>
+          <div class="legend-item"><span class="legend-dot" style="background: var(--tech)"></span> Tecnologia</div>
+          <div class="legend-item"><span class="legend-dot" style="background: var(--module)"></span> Módulo</div>
+        </div>
+      </aside>
+
+      <div class="graph-area">
+        <svg id="graph"></svg>
+        <div class="graph-hint">Arraste nós · Clique para detalhes · Scroll para zoom</div>
+      </div>
+
+      <aside class="detail-panel" id="detail-panel">
+        <div class="detail-empty">Selecione um nó no grafo para explorar conexões, contribuições e especialidades.</div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    // ── Constants ────────────────────────────────────────────────────────────────
+
+    const COLORS = {
+      person:     '#a855f7',
+      repository: '#22d3ee',
+      technology: '#4ade80',
+      module:     '#facc15',
+    };
+
+    const VIEWS = [
+      { id: 'community',    label: 'Rede colaborativa', desc: 'Interações entre pessoas',    edgeTypes: ['interacted_with'],         nodeTypes: ['person'] },
+      { id: 'projects',     label: 'Projetos & pessoas', desc: 'Quem contribui em cada repo', edgeTypes: ['contributed_to'],          nodeTypes: ['person', 'repository'] },
+      { id: 'technologies', label: 'Tecnologias',        desc: 'Stack e especialistas',       edgeTypes: ['uses', 'experienced_in'],  nodeTypes: ['person', 'repository', 'technology'] },
+      { id: 'modules',      label: 'Módulos',            desc: 'Conhecimento por pasta',      edgeTypes: ['modified', 'part_of'],     nodeTypes: ['person', 'module', 'repository'] },
+      { id: 'full',         label: 'Visão completa',     desc: 'Todas as relações',           edgeTypes: null,                        nodeTypes: null },
+    ];
+
+    // ── State ────────────────────────────────────────────────────────────────────
+
+    let data        = null;
+    let currentView = 'projects';
+    let selectedNode = null;
+    let simulation  = null;
+
+    // D3 selections kept alive between highlight updates — never re-assigned except on full rebuild
+    let linkSel = null;
+    let nodeSel = null;
+
+    const peopleByLogin   = new Map();
+    const reposByFullName = new Map();
+
+    // ── UI state machine ─────────────────────────────────────────────────────────
+    // Ensures loading / error / app are never shown simultaneously.
+
+    function setUIState(state) {
+      document.getElementById('loading').hidden = state !== 'loading';
+      document.getElementById('error').hidden   = state !== 'error';
+      document.getElementById('app').hidden     = state !== 'app';
+    }
+
+    // ── Bootstrap ────────────────────────────────────────────────────────────────
+
+    async function init() {
+      setUIState('loading');
+      try {
+        const res = await fetch('discovery.json');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        data = await res.json();
+        data.people.forEach(p => peopleByLogin.set(p.login, p));
+        data.repositories.forEach(r => reposByFullName.set(r.fullName, r));
+        setUIState('app');
+        renderStats();
+        renderTabs();
+        buildGraph();
+        bindSearch();
+      } catch {
+        setUIState('error');
+      }
+    }
+
+    // ── Stats bar ────────────────────────────────────────────────────────────────
+
+    function renderStats() {
+      const s = data.summary;
+      const items = [
+        { label: 'Pessoas',      value: s.totalPeople },
+        { label: 'Repositórios', value: s.activeRepos },
+        { label: 'Tecnologias',  value: s.totalTechnologies },
+        { label: 'Módulos',      value: s.totalModules },
+        { label: 'Interações',   value: s.totalInteractions },
+        { label: 'Bus factor',   value: s.modulesAtRisk, warn: true },
+      ];
+      document.getElementById('stats-bar').innerHTML = items.map(i =>
+        `<div class="stat"><div class="stat-value${i.warn ? ' warn' : ''}">${i.value}</div><div class="stat-label">${i.label}</div></div>`
+      ).join('');
+      document.getElementById('generated-at').textContent =
+        `Gerado em ${new Date(data.generatedAt).toLocaleDateString('pt-BR')}`;
+    }
+
+    // ── View tabs ────────────────────────────────────────────────────────────────
+
+    function dotColor(id) {
+      return { community: COLORS.person, projects: COLORS.repository, technologies: COLORS.technology, modules: COLORS.module }[id]
+        || 'linear-gradient(135deg,#a855f7,#22d3ee)';
+    }
+
+    function renderTabs() {
+      const container = document.getElementById('view-tabs');
+      container.innerHTML = VIEWS.map(v => `
+        <button class="view-tab${v.id === currentView ? ' active' : ''}" data-view="${v.id}">
+          <span class="dot" style="background: ${dotColor(v.id)}"></span>
+          <span><strong>${v.label}</strong><br><small style="color:var(--text-dim);font-size:0.72rem">${v.desc}</small></span>
+        </button>
+      `).join('');
+      container.querySelectorAll('.view-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentView  = btn.dataset.view;
+          selectedNode = null;
+          renderTabs();
+          buildGraph();         // full rebuild only on view change
+          showDetailEmpty();
+        });
+      });
+    }
+
+    // ── Graph data filter ────────────────────────────────────────────────────────
+
+    function getFilteredGraph() {
+      const view = VIEWS.find(v => v.id === currentView);
+      let edges = data.graph.edges;
+      if (view.edgeTypes) edges = edges.filter(e => view.edgeTypes.includes(e.type));
+      const nodeIds = new Set();
+      edges.forEach(e => { nodeIds.add(e.source); nodeIds.add(e.target); });
+      let nodes = data.graph.nodes.filter(n => nodeIds.has(n.id));
+      if (view.nodeTypes) nodes = nodes.filter(n => view.nodeTypes.includes(n.type));
+      const finalIds = new Set(nodes.map(n => n.id));
+      edges = edges.filter(e => finalIds.has(e.source) && finalIds.has(e.target));
+      return { nodes, edges };
+    }
+
+    // ── Full graph rebuild ───────────────────────────────────────────────────────
+    // Called ONLY on initial load and view (tab) changes.
+    // Never called on node selection, search, or resize.
+
+    function buildGraph() {
+      const { nodes, edges } = getFilteredGraph();
+
+      const svg       = d3.select('#graph');
+      const container = document.querySelector('.graph-area');
+      const W         = container.clientWidth;
+      const H         = container.clientHeight;
+
+      svg.selectAll('*').remove();
+      svg.attr('width', W).attr('height', H);
+
+      const g = svg.append('g');
+
+      // ── SVG glow filters (strong = selected, soft = neighbor) ──
+      const defs = svg.append('defs');
+      Object.entries(COLORS).forEach(([type, color]) => {
+        [
+          { suffix: 'strong', blur: 9,  opacity: 0.85, double: true  },
+          { suffix: 'soft',   blur: 5,  opacity: 0.6,  double: false },
+        ].forEach(({ suffix, blur, opacity, double }) => {
+          const f = defs.append('filter')
+            .attr('id',     `glow-${type}-${suffix}`)
+            .attr('x',      '-80%').attr('y',      '-80%')
+            .attr('width',  '260%').attr('height', '260%');
+          f.append('feGaussianBlur').attr('in', 'SourceGraphic').attr('stdDeviation', blur).attr('result', 'blur');
+          f.append('feFlood').attr('flood-color', color).attr('flood-opacity', opacity).attr('result', 'flood');
+          f.append('feComposite').attr('in', 'flood').attr('in2', 'blur').attr('operator', 'in').attr('result', 'coloredBlur');
+          const m = f.append('feMerge');
+          if (double) m.append('feMergeNode').attr('in', 'coloredBlur');
+          m.append('feMergeNode').attr('in', 'coloredBlur');
+          m.append('feMergeNode').attr('in', 'SourceGraphic');
+        });
+      });
+
+      // ── Zoom ──
+      const zoom = d3.zoom()
+        .scaleExtent([0.15, 4])
+        .on('zoom', e => g.attr('transform', e.transform));
+      svg.call(zoom);
+
+      // Background click → clear selection (no graph rebuild)
+      svg.on('click', e => {
+        if (e.target === svg.node() || e.target.tagName === 'svg') {
+          applyHighlight(null);
+          showDetailEmpty();
+        }
+      });
+
+      // ── Links ──
+      linkSel = g.append('g')
+        .attr('class', 'links')
+        .selectAll('line')
+        .data(edges)
+        .join('line')
+        .attr('class', 'link')
+        .attr('stroke',         d => edgeColor(d.type))
+        .attr('stroke-opacity', 0.3)
+        .attr('stroke-width',   d => Math.max(0.5, Math.log2((d.weight || 1) + 1)));
+
+      // ── Nodes ──
+      nodeSel = g.append('g')
+        .attr('class', 'nodes')
+        .selectAll('g')
+        .data(nodes, d => d.id)
+        .join('g')
+        .attr('class', 'node')
+        .call(d3.drag()
+          .on('start', (e, d) => { if (!e.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+          .on('drag',  (e, d) => { d.fx = e.x; d.fy = e.y; })
+          .on('end',   (e, d) => { if (!e.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; })
+        )
+        .on('click', (e, d) => {
+          if (e.defaultPrevented) return;
+          e.stopPropagation();
+          applyHighlight(d.id);   // style-only update, no graph rebuild
+          showDetail(d);
+        });
+
+      // Circle — 1px border, clean look
+      nodeSel.append('circle')
+        .attr('r',            d => nodeRadius(d))
+        .attr('fill',         d => COLORS[d.type] || '#888')
+        .attr('stroke',       d => { const c = d3.color(COLORS[d.type]); return c ? c.brighter(1).toString() : '#fff'; })
+        .attr('stroke-width', 1);
+
+      // Avatar image for persons
+      nodeSel.filter(d => d.type === 'person' && d.avatarUrl)
+        .append('image')
+        .attr('href',      d => d.avatarUrl)
+        .attr('x',         d => -nodeRadius(d))
+        .attr('y',         d => -nodeRadius(d))
+        .attr('width',     d => nodeRadius(d) * 2)
+        .attr('height',    d => nodeRadius(d) * 2)
+        .attr('clip-path', 'circle(50%)');
+
+      // Labels
+      nodeSel.append('text')
+        .attr('class',        'node-label')
+        .attr('dy',           d => nodeRadius(d) + 12)
+        .attr('text-anchor',  'middle')
+        .text(d => truncate(d.label, 16));
+
+      // ── Simulation ──
+      if (simulation) simulation.stop();
+
+      simulation = d3.forceSimulation(nodes)
+        .force('link',      d3.forceLink(edges).id(d => d.id).distance(linkDistance).strength(0.4))
+        .force('charge',    d3.forceManyBody().strength(d => d.type === 'repository' ? -280 : -120))
+        .force('center',    d3.forceCenter(W / 2, H / 2))
+        .force('collision', d3.forceCollide().radius(d => nodeRadius(d) + 8))
+        .on('tick', () => {
+          linkSel
+            .attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+            .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+          nodeSel.attr('transform', d => `translate(${d.x},${d.y})`);
+        });
+    }
+
+    // ── Highlight (style-only, never rebuilds the graph) ─────────────────────────
+    // id = null → clear all highlights
+    // id = string → highlight node and its direct neighbours
+
+    function applyHighlight(id) {
+      if (!nodeSel || !linkSel) return;
+      selectedNode = id;
+
+      if (!id) {
+        nodeSel
+          .classed('selected', false)
+          .classed('neighbor', false)
+          .classed('faded',    false);
+        nodeSel.select('circle')
+          .attr('filter',       null)
+          .attr('stroke-width', 1)
+          .attr('r',            d => nodeRadius(d));
+        linkSel
+          .classed('faded',        false)
+          .attr('stroke-opacity',  0.3)
+          .attr('stroke-width',    d => Math.max(0.5, Math.log2((d.weight || 1) + 1)));
+        return;
+      }
+
+      // Build the set of directly connected node IDs
+      const connected = new Set([id]);
+      linkSel.each(d => {
+        const s = typeof d.source === 'object' ? d.source.id : d.source;
+        const t = typeof d.target === 'object' ? d.target.id : d.target;
+        if (s === id) connected.add(t);
+        if (t === id) connected.add(s);
+      });
+
+      // Node classes
+      nodeSel
+        .classed('selected', d => d.id === id)
+        .classed('neighbor', d => d.id !== id && connected.has(d.id))
+        .classed('faded',    d => !connected.has(d.id));
+
+      // Node circle attributes
+      nodeSel.select('circle')
+        .attr('filter', d => {
+          if (d.id === id)          return `url(#glow-${d.type}-strong)`;
+          if (connected.has(d.id)) return `url(#glow-${d.type}-soft)`;
+          return null;
+        })
+        .attr('stroke-width', d =>
+          d.id === id          ? 2   :
+          connected.has(d.id) ? 1.5 : 0.5
+        )
+        .attr('r', d =>
+          d.id === id ? nodeRadius(d) * 1.18 : nodeRadius(d)   // subtle size boost for selected
+        );
+
+      // Link attributes
+      linkSel
+        .classed('faded', d => {
+          const s = typeof d.source === 'object' ? d.source.id : d.source;
+          const t = typeof d.target === 'object' ? d.target.id : d.target;
+          return !(connected.has(s) && connected.has(t));
+        })
+        .attr('stroke-opacity', d => {
+          const s = typeof d.source === 'object' ? d.source.id : d.source;
+          const t = typeof d.target === 'object' ? d.target.id : d.target;
+          return connected.has(s) && connected.has(t) ? 0.85 : 0.04;
+        })
+        .attr('stroke-width', d => {
+          const s = typeof d.source === 'object' ? d.source.id : d.source;
+          const t = typeof d.target === 'object' ? d.target.id : d.target;
+          const w = Math.max(0.5, Math.log2((d.weight || 1) + 1));
+          return connected.has(s) && connected.has(t) ? Math.max(1.5, w * 1.5) : w;
+        });
+    }
+
+    // ── Resize (preserve positions, zoom, simulation state) ──────────────────────
+
+    function resizeGraph() {
+      const svg       = d3.select('#graph');
+      const container = document.querySelector('.graph-area');
+      const W = container.clientWidth;
+      const H = container.clientHeight;
+      svg.attr('width', W).attr('height', H);
+      if (simulation) {
+        simulation.force('center', d3.forceCenter(W / 2, H / 2));
+        simulation.alpha(0.05).restart();
+      }
+    }
+
+    // ── Detail panel ──────────────────────────────────────────────────────────────
+
+    function showDetailEmpty() {
+      document.getElementById('detail-panel').innerHTML =
+        '<div class="detail-empty">Selecione um nó no grafo para explorar conexões, contribuições e especialidades.</div>';
+    }
+
+    function showDetail(node) {
+      const panel = document.getElementById('detail-panel');
+
+      if (node.type === 'person') {
+        const p          = peopleByLogin.get(node.login) || {};
+        const contribs   = data.contributions.filter(c => c.person === node.login).sort((a, b) => b.commits - a.commits);
+        const techs      = data.personTechnologies.filter(t => t.person === node.login).sort((a, b) => b.commits - a.commits);
+        const interactions = data.interactions.filter(i => i.source === node.login || i.target === node.login);
+        panel.innerHTML = `
+          <div class="detail-header">
+            ${p.avatarUrl
+              ? `<img class="detail-avatar" src="${p.avatarUrl}" alt="" />`
+              : `<div class="detail-avatar placeholder">${(node.label[0] || '?').toUpperCase()}</div>`}
+            <div>
+              <div class="detail-name">${esc(node.label)}</div>
+              <div class="detail-type">@${esc(node.login)}</div>
+            </div>
+          </div>
+          ${p.bio ? `<p class="detail-bio">${esc(p.bio)}</p>` : ''}
+          <div class="detail-section">
+            <h4>Estatísticas</h4>
+            <ul class="detail-list">
+              <li><span class="label">Commits totais</span><span class="value">${node.totalCommits || 0}</span></li>
+              <li><span class="label">Repositórios</span><span class="value">${node.repositories || 0}</span></li>
+              <li><span class="label">Colaboradores</span><span class="value">${interactions.length}</span></li>
+            </ul>
+          </div>
+          <div class="detail-section">
+            <h4>Contribui em</h4>
+            <ul class="detail-list">${contribs.slice(0, 12).map(c =>
+              `<li data-focus="${esc(c.repository)}"><span class="label">${esc(c.repositoryName)}</span><span class="value">${c.commits} commits</span></li>`
+            ).join('') || '<li><span class="label">Nenhum</span></li>'}</ul>
+          </div>
+          <div class="detail-section">
+            <h4>Tecnologias</h4>
+            <ul class="detail-list">${techs.slice(0, 10).map(t =>
+              `<li data-focus="${esc(t.technology)}"><span class="label">${esc(t.technology)}</span><span class="value">${t.commits}</span></li>`
+            ).join('') || '<li><span class="label">Nenhuma detectada</span></li>'}</ul>
+          </div>
+        `;
+      } else if (node.type === 'repository') {
+        const repo    = reposByFullName.get(node.fullName) || {};
+        const contribs = data.contributions.filter(c => c.repository === node.fullName).sort((a, b) => b.commits - a.commits);
+        const techs   = data.repositoryTechnologies.filter(t => t.repository === node.fullName);
+        panel.innerHTML = `
+          <div class="detail-header">
+            <div class="detail-avatar placeholder" style="background:linear-gradient(135deg,#0891b2,#22d3ee);border-radius:12px">📦</div>
+            <div>
+              <div class="detail-name">${esc(node.label)}</div>
+              <div class="detail-type">repositório ${repo.isArchived ? '<span class="badge archived">arquivado</span>' : ''}</div>
+            </div>
+          </div>
+          ${repo.description ? `<p class="detail-bio">${esc(repo.description)}</p>` : ''}
+          <div class="detail-section">
+            <h4>Contribuidores (${contribs.length})</h4>
+            <ul class="detail-list">${contribs.slice(0, 15).map(c => {
+              const person = peopleByLogin.get(c.person);
+              return `<li data-focus="${esc(c.person)}"><span class="label">${esc(person?.name || c.person)}</span><span class="value">${c.commits}</span></li>`;
+            }).join('')}</ul>
+          </div>
+          <div class="detail-section">
+            <h4>Tecnologias</h4>
+            <ul class="detail-list">${techs.map(t =>
+              `<li data-focus="${esc(t.technology)}"><span class="label">${esc(t.technology)}</span><span class="value">${t.isPrimary ? '★' : ''}</span></li>`
+            ).join('') || '<li><span class="label">Nenhuma</span></li>'}</ul>
+          </div>
+          ${repo.url ? `<div class="detail-section"><a href="${esc(repo.url)}" target="_blank" rel="noopener" style="color:var(--cyan);font-size:0.82rem">Abrir no GitHub →</a></div>` : ''}
+        `;
+      } else if (node.type === 'technology') {
+        const experts = data.personTechnologies.filter(t => t.technology === node.label).sort((a, b) => b.commits - a.commits);
+        const repos   = data.repositoryTechnologies.filter(t => t.technology === node.label);
+        panel.innerHTML = `
+          <div class="detail-header">
+            <div class="detail-avatar placeholder" style="background:linear-gradient(135deg,#16a34a,#4ade80);border-radius:12px">⚡</div>
+            <div>
+              <div class="detail-name">${esc(node.label)}</div>
+              <div class="detail-type">${esc(node.category || 'tecnologia')}</div>
+            </div>
+          </div>
+          <div class="detail-section">
+            <h4>Especialistas</h4>
+            <ul class="detail-list">${experts.slice(0, 12).map(t => {
+              const person = peopleByLogin.get(t.person);
+              return `<li data-focus="${esc(t.person)}"><span class="label">${esc(person?.name || t.person)}</span><span class="value">${t.commits}</span></li>`;
+            }).join('') || '<li><span class="label">Nenhum</span></li>'}</ul>
+          </div>
+          <div class="detail-section">
+            <h4>Usada em (${repos.length} repos)</h4>
+            <ul class="detail-list">${repos.slice(0, 10).map(r =>
+              `<li data-focus="${esc(r.repository)}"><span class="label">${esc(r.repository.split('/').pop())}</span></li>`
+            ).join('')}</ul>
+          </div>
+        `;
+      } else if (node.type === 'module') {
+        const mods   = data.moduleContributions.filter(m => m.moduleId === node.id.replace('module:', '')).sort((a, b) => b.changes - a.changes);
+        const atRisk = data.busFactor.find(b => b.path === node.path && b.repository === node.repository);
+        panel.innerHTML = `
+          <div class="detail-header">
+            <div class="detail-avatar placeholder" style="background:linear-gradient(135deg,#ca8a04,#facc15);border-radius:12px">📁</div>
+            <div>
+              <div class="detail-name">${esc(node.label)}</div>
+              <div class="detail-type">${esc(node.path)} ${atRisk?.isAtRisk ? '<span class="badge risk">bus factor</span>' : ''}</div>
+            </div>
+          </div>
+          <div class="detail-section">
+            <h4>Quem modifica</h4>
+            <ul class="detail-list">${mods.slice(0, 12).map(m => {
+              const person = peopleByLogin.get(m.person);
+              return `<li data-focus="${esc(m.person)}"><span class="label">${esc(person?.name || m.person)}</span><span class="value">${m.changes}</span></li>`;
+            }).join('') || '<li><span class="label">Nenhum</span></li>'}</ul>
+          </div>
+        `;
+      }
+
+      // Click on a detail-list row → highlight that node (no graph rebuild)
+      panel.querySelectorAll('[data-focus]').forEach(el => {
+        el.addEventListener('click', () => {
+          const target = data.graph.nodes.find(n => n.id === el.dataset.focus);
+          if (target) {
+            applyHighlight(target.id);
+            showDetail(target);
+          }
+        });
+      });
+    }
+
+    // ── Search ────────────────────────────────────────────────────────────────────
+
+    function bindSearch() {
+      document.getElementById('search').addEventListener('input', e => {
+        const q = e.target.value.toLowerCase().trim();
+        if (!q) {
+          applyHighlight(selectedNode);   // restore current selection without rebuilding
+          return;
+        }
+        const match = data.graph.nodes.find(n =>
+          n.label?.toLowerCase().includes(q) ||
+          n.login?.toLowerCase().includes(q) ||
+          n.fullName?.toLowerCase().includes(q)
+        );
+        if (match) {
+          applyHighlight(match.id);
+          showDetail(match);
+        }
+      });
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────────
+
+    function nodeRadius(d) {
+      if (d.type === 'person')     return Math.min(22, 8  + Math.log2((d.totalCommits || 1) + 1) * 2);
+      if (d.type === 'repository') return Math.min(26, 10 + Math.log2((d.contributors  || 1) + 1) * 2);
+      if (d.type === 'technology') return Math.min(20, 8  + Math.log2((d.repositories  || 1) + 1));
+      return 10;
+    }
+
+    function linkDistance(d) {
+      return { interacted_with: 90, contributed_to: 70, part_of: 50 }[d.type] || 80;
+    }
+
+    function edgeColor(type) {
+      return {
+        contributed_to:  COLORS.person,
+        interacted_with: COLORS.person,
+        uses:            COLORS.technology,
+        experienced_in:  COLORS.technology,
+        modified:        COLORS.module,
+        part_of:         COLORS.repository,
+      }[type] || '#555';
+    }
+
+    function truncate(s, n) { return s && s.length > n ? s.slice(0, n - 1) + '…' : s; }
+    function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+    // ── Resize handler ────────────────────────────────────────────────────────────
+    // Uses resizeGraph() — never rebuilds the graph.
+
+    window.addEventListener('resize', resizeGraph);
+
+    init();
+  </script>
+</body>
+</html>

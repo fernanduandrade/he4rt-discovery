@@ -60,12 +60,69 @@ internal static class ArtifactQueries
         OPTIONAL MATCH (p)-[c:CONTRIBUTED_TO]->(r:Repository)
         RETURN p.login           AS login,
                p.name            AS name,
+               p.email           AS email,
+               p.avatarUrl       AS avatarUrl,
                p.company         AS company,
                p.location        AS location,
+               p.bio             AS bio,
                p.profileUrl      AS profileUrl,
                SUM(c.commits)    AS totalCommits,
                COUNT(DISTINCT r) AS repositories
         ORDER BY totalCommits DESC
+        """;
+
+    public const string Contributions = """
+        MATCH (p:Person)-[c:CONTRIBUTED_TO]->(r:Repository)
+        RETURN p.login      AS person,
+               r.fullName   AS repository,
+               r.name       AS repositoryName,
+               c.commits    AS commits
+        ORDER BY commits DESC
+        """;
+
+    public const string Modules = """
+        MATCH (m:Module)-[:PART_OF]->(r:Repository)
+        OPTIONAL MATCH (p:Person)-[mod:MODIFIED]->(m)
+        RETURN m.id              AS id,
+               m.name            AS name,
+               m.path            AS path,
+               r.fullName        AS repository,
+               COUNT(DISTINCT p) AS contributors,
+               MAX(mod.lastActivity) AS lastActivity
+        ORDER BY repository, path
+        """;
+
+    public const string ModuleContributions = """
+        MATCH (p:Person)-[mod:MODIFIED]->(m:Module)-[:PART_OF]->(r:Repository)
+        RETURN p.login           AS person,
+               m.id              AS moduleId,
+               m.name            AS module,
+               m.path            AS path,
+               r.fullName        AS repository,
+               mod.changes       AS changes,
+               mod.filesChanged  AS filesChanged,
+               mod.lastActivity  AS lastActivity
+        ORDER BY changes DESC
+        """;
+
+    public const string RepositoryTechnologies = """
+        MATCH (r:Repository)-[u:USES]->(t:Technology)
+        RETURN r.fullName   AS repository,
+               t.name       AS technology,
+               t.category   AS category,
+               u.isPrimary  AS isPrimary,
+               u.bytes      AS bytes
+        ORDER BY repository, technology
+        """;
+
+    public const string PersonTechnologies = """
+        MATCH (p:Person)-[c:CONTRIBUTED_TO]->(r:Repository)-[:USES]->(t:Technology)
+        RETURN p.login           AS person,
+               t.name            AS technology,
+               t.category        AS category,
+               COUNT(DISTINCT r) AS repositories,
+               SUM(c.commits)    AS commits
+        ORDER BY person, commits DESC
         """;
 
     public const string BusFactor = """

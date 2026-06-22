@@ -11,4 +11,10 @@
     <ProjectReference Include="..\He4rtDiscovery.Graph\He4rtDiscovery.Graph.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="Visualization\index.html">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>
